@@ -5,11 +5,13 @@
   "min_order": 300000,
 
   "bukva": {
-    "_izoh": "O'ZGARTIRING: 1 ta harfning 1 sm balandligi uchun narx (yoritish turiga qarab)",
+    "_izoh": "O'ZGARTIRING: 1 ta harfning 1 sm balandligi uchun narx (bukva turiga qarab)",
     "rate_per_cm_per_letter": {
-      "yoritishsiz": 12000,
+      "yassi_kontrajur": 14000,
       "old_yuz": 18000,
-      "kontrajur": 20000
+      "kontrajur": 20000,
+      "toliq": 24000,
+      "yoritishsiz": 12000
     },
     "logo_rate_per_cm": 40000,
     "min_height_cm": 15,

@@ -98,7 +98,9 @@ PLACE_NAMES = {
     "oyna": "oynalarda",
 }
 LIGHT_NAMES = {
+    "yassi_kontrajur": "Yassi harf + kontrajur",
+    "old_yuz": "Yuzi yonadi, yoni PVX",
+    "kontrajur": "Hajmli + kontrajur",
+    "toliq": "Yuzi va yoni yonadi",
     "yoritishsiz": "Yoritishsiz",
-    "old_yuz": "Old yuzi yonadi",
-    "kontrajur": "Kontrajur (orqasidan yonadi)",
 }

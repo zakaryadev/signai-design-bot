@@ -43,7 +43,7 @@ async def generate(images: list[tuple[bytes, str]], prompt: str, model: str, api
 
 
 TYPE_EN = {
-    "bukva": "3D volumetric channel letters (thick acrylic/metal letters with visible side returns, mounted on the wall)",
+    "bukva": "sign made of individual separate letters mounted on the wall (no backing box)",
     "banner": "printed flex banner stretched on a thin metal frame",
     "oracal": "printed vinyl (Oracal) window film applied to the glass of the windows",
     "lightbox": "rectangular illuminated lightbox sign (aluminium frame, backlit translucent face)",
@@ -55,9 +55,36 @@ PLACE_EN = {
     "oyna": "on the glass of the windows / shop windows",
 }
 LIGHT_EN = {
-    "yoritishsiz": "The letters are not illuminated.",
-    "old_yuz": "The letter faces are illuminated from inside (front-lit LED); show a soft, realistic glow.",
-    "kontrajur": "The letters are back-lit (halo-lit): light glows softly on the wall behind each letter.",
+    "yassi_kontrajur": "Letter construction: FLAT letters (thin sheet, 5-10 mm) mounted on spacers 3-5 cm off the "
+                       "wall, with LEDs hidden behind. Soft halo on the wall; letter faces stay dark and flat.",
+    "old_yuz": "Letter construction: 3D letters with a glowing translucent acrylic face and opaque non-luminous PVC "
+               "side walls, 6-10 cm deep. Only the faces glow.",
+    "kontrajur": "Letter construction: deep 3D letters with opaque face and sides, standing 3-5 cm off the wall. "
+                 "Light goes only backwards, forming a soft halo on the wall; faces stay dark.",
+    "toliq": "Letter construction: 3D light letters where both the acrylic face and the side walls glow evenly "
+             "from inside.",
+    "yoritishsiz": "Letter construction: 3D PVC letters, 3-6 cm deep, solid side walls casting real shadows. "
+                   "No illumination.",
+}
+PERSPECTIVE = (
+    "Perspective is critical. First find the plane of the target wall from its horizontal and vertical edges "
+    "(roofline, door and window frames, floor and ceiling lines) and their vanishing points. Build the sign on that "
+    "exact plane: its baseline and top follow the same converging lines, letters get smaller with distance, and side "
+    "depth is visible from the same viewpoint. The sign must never look like a flat sticker facing the camera. "
+    "Do not rotate, straighten, crop or zoom the photo: same camera position, framing and aspect ratio. "
+    "If the photo has a hand-drawn marker box or lines, put the sign exactly there and erase the marking. "
+    "If there is an old sign at that spot, remove it first."
+)
+# tayyor stil: kalit -> (tugma matni, prompt)
+STYLE_PRESETS = {
+    "minimal": ("Minimalizm", "minimalist geometric sans-serif, thin even strokes, wide letter spacing, lots of calm space"),
+    "bold": ("Yirik va yorqin", "extra-bold condensed uppercase sans-serif, high contrast, readable from far away"),
+    "premium": ("Premium", "elegant high-contrast serif, refined spacing, luxury boutique mood"),
+    "script": ("Qo'lyozma", "flowing connected handwritten script lettering, cafe or beauty salon mood; keep it legible"),
+    "friendly": ("Do'stona", "soft rounded sans-serif, playful and warm, family or kids shop mood"),
+    "tech": ("Zamonaviy tech", "futuristic squared sans-serif with clean cut corners, electronics store mood"),
+    "retro": ("Retro", "vintage 1950s signage lettering with classic proportions, nostalgic mood"),
+    "milliy": ("Milliy", "lettering with tasteful Central Asian ornamental accents (islimi patterns) around, not inside, the letters"),
 }
 STYLES = [
     "modern minimalist sans-serif",
@@ -117,14 +144,19 @@ def build_prompt(d: dict, mode: str = "new", extra: str = "") -> str:
     if d["type"] == "lightbox":
         parts.append("The lightbox face is illuminated from inside.")
 
-    style = random.choice(STYLES) if mode == "variant" else "clean, modern, professional"
+    preset = STYLE_PRESETS.get(d.get("style"))
+    if preset:
+        style = preset[1]
+    else:
+        style = random.choice(STYLES) if mode == "variant" else "clean, modern, professional"
     parts.append(f"Design style: {style}.")
     if mode == "variant":
         parts.append("Make a noticeably different design variation (font, layout or composition) from a typical one.")
 
     parts.append(
-        "Keep everything else in the photo unchanged: the building, windows, doors, surroundings, camera angle "
-        "and perspective. Match perspective, lighting, shadows and materials so the result looks like a real "
+        "Keep everything else in the photo unchanged: the building, windows, doors, surroundings. "
+        "Match lighting, shadows and materials so the result looks like a real "
         "photograph of the installed sign. No watermarks, no captions, no extra text."
     )
+    parts.append(PERSPECTIVE)
     return "\n".join(p for p in parts if p)

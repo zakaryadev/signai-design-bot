@@ -1,9 +1,11 @@
 """TOGO reklama boti: fasad rasmi -> savollar -> AI dizayn -> narx -> buyurtma -> eslatmalar."""
 import asyncio
 import html
+import json
 import logging
 import os
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher, F, Router
@@ -14,7 +16,8 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButton, KeyboardButton, Message,
+from aiogram.types import (BufferedInputFile, CallbackQuery, FSInputFile, InlineKeyboardButton,
+                           KeyboardButton, Message,
                            ReplyKeyboardMarkup, ReplyKeyboardRemove)
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
@@ -40,6 +43,7 @@ OPENROUTER_KEY = os.environ["OPENROUTER_API_KEY"]
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "google/gemini-3-pro-image")
 MANAGER_CHAT_ID = int(os.getenv("MANAGER_CHAT_ID", "0") or 0)
 MANAGER_APPROVAL = os.getenv("MANAGER_APPROVAL", "1") == "1"
+MANUAL_MODE = os.getenv("MANUAL_MODE", "0") == "1"
 TZ = ZoneInfo(os.getenv("TZ_NAME", "Asia/Tashkent"))
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -50,6 +54,7 @@ dp = Dispatcher(storage=MemoryStorage())
 r = Router()
 dp.include_router(r)
 PRICES = pricing.load_prices()
+SAMPLES = Path(__file__).with_name("samples")  # samples/<tur kaliti>.jpg yoki .png
 
 
 class S(StatesGroup):
@@ -62,6 +67,7 @@ class S(StatesGroup):
     text = State()
     size = State()
     light = State()
+    style = State()
     color = State()
     confirm = State()
     review = State()
@@ -100,9 +106,11 @@ def summary(d: dict) -> str:
     ]
     if d["type"] == "bukva":
         lines.append(f"📏 Harf balandligi: {d['letter_h_cm']} sm")
-        lines.append(f"💡 Yoritish: {LIGHT_NAMES[d.get('light', 'yoritishsiz')]}")
+        lines.append(f"💡 Bukva turi: {LIGHT_NAMES[d.get('light', 'yoritishsiz')]}")
     else:
         lines.append(f"📏 O'lchami: {d['sign_w']} × {d['sign_h']} m")
+    if d.get("style") in ai_image.STYLE_PRESETS:
+        lines.append(f"✍️ Stil: {ai_image.STYLE_PRESETS[d['style']][0]}")
     c = d.get("color")
     lines.append(f"🎨 Rang: {'logotipdagidek' if c == 'logo' else esc(c or '—')}")
     return "\n".join(lines)
@@ -118,7 +126,8 @@ async def start(m: Message, state: FSMContext):
         "Assalomu alaykum! 👋 Men <b>TOGO</b> reklama yordamchisiman.\n\n"
         "Fasadingizga reklama dizaynini chizib, narxini hisoblab beraman.\n\n"
         "📸 <b>Binoning fasad rasmini yuboring.</b>\n"
-        "Maslahat: kunduzi, iloji boricha to'g'ridan, butun devor ko'rinadigan qilib oling.",
+        "Maslahat: kunduzi, iloji boricha to'g'ridan, butun devor ko'rinadigan qilib oling.\n"
+        "✏️ Reklama turadigan joyni rasm ustiga to'rtburchak chizib belgilasangiz, natija aniqroq chiqadi.",
         reply_markup=ReplyKeyboardRemove(),
     )
 
@@ -278,12 +287,7 @@ async def apply_size(m: Message, state: FSMContext, value: str):
         await state.update_data(letter_h_cm=h)
         await m.answer(f"✅ Harf balandligi: {h} sm" + (f" (yozuv eni ~{width:.1f} m)" if width else ""))
         await state.set_state(S.light)
-        return await m.answer(
-            "💡 <b>Harflar yonsinmi?</b>",
-            reply_markup=kb([("Yoritishsiz", "li:yoritishsiz")],
-                            [("Old yuzi yonadi", "li:old_yuz")],
-                            [("Kontrajur (orqasidan)", "li:kontrajur")]),
-        )
+        return await send_templates(m)
     # banner / oracal / lightbox
     if value == "full":
         w, h = d["facade_w"], d["facade_h"]
@@ -296,7 +300,32 @@ async def apply_size(m: Message, state: FSMContext, value: str):
             return await m.answer(f"⚠️ Bu fasaddan ({d['facade_w']} × {d['facade_h']} m) katta. Qayta yozing.")
     await state.update_data(sign_w=w, sign_h=h)
     await m.answer(f"✅ O'lchami: {w} × {h} m")
-    await ask_color(m, state)
+    await ask_style(m, state)
+
+
+def sample_caption(key: str, name: str) -> str:
+    """Internetdan olingan erkin litsenziyali suratda muallif ko'rsatilishi shart (samples/credits.json)."""
+    f = SAMPLES / "credits.json"
+    c = json.loads(f.read_text(encoding="utf-8")).get(key) if f.exists() else None
+    return name + (f"\n<i>Foto: <a href='{esc(c['url'])}'>{esc(c['by'])}, {esc(c['lic'])}</a></i>" if c else "")
+
+
+async def send_templates(m: Message):
+    """Har bir bukva shabloni: surati va tagida 'Tanlash' tugmasi. Surati yo'q turlar oddiy tugma bo'lib chiqadi."""
+    await m.answer("💡 <b>Bukva turini tanlang:</b>")
+    rest = []
+    for key, name in LIGHT_NAMES.items():
+        photo = next((p for e in ("jpg", "jpeg", "png") if (p := SAMPLES / f"{key}.{e}").exists()), None)
+        if photo:
+            try:
+                await m.answer_photo(FSInputFile(photo), caption=sample_caption(key, name),
+                                     reply_markup=kb([("✅ Shuni tanlash", f"li:{key}")]))
+                continue
+            except Exception:
+                log.exception("Shablon suratini yuborib bo'lmadi: %s", photo)
+        rest.append([(name, f"li:{key}")])
+    if rest:
+        await m.answer("Boshqa turlar:", reply_markup=kb(*rest))
 
 
 @r.callback_query(S.size, F.data.startswith("s:"))
@@ -315,7 +344,29 @@ async def got_light(c: CallbackQuery, state: FSMContext):
     await c.answer()
     li = c.data[3:]
     await state.update_data(light=li)
-    await c.message.edit_text(f"✅ {LIGHT_NAMES[li]}")
+    if c.message.photo:  # rasmli shablon: matn emas, izoh tahrirlanadi
+        await c.message.edit_caption(caption=f"✅ Tanlandi: {LIGHT_NAMES[li]}")
+    else:
+        await c.message.edit_text(f"✅ {LIGHT_NAMES[li]}")
+    await ask_style(c.message, state)
+
+
+async def ask_style(m: Message, state: FSMContext):
+    if not (await state.get_data()).get("text"):  # faqat logotip: shrift tanlashga hojat yo'q
+        return await ask_color(m, state)
+    await state.set_state(S.style)
+    btns = [(name, f"st:{key}") for key, (name, _) in ai_image.STYLE_PRESETS.items()]
+    rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
+    await m.answer("✍️ <b>Qaysi stilda bo'lsin?</b>", reply_markup=kb(*rows, [("🤷 Dizayner tanlasin", "st:auto")]))
+
+
+@r.callback_query(S.style, F.data.startswith("st:"))
+async def got_style(c: CallbackQuery, state: FSMContext):
+    await c.answer()
+    key = c.data[3:]
+    await state.update_data(style=key)
+    preset = ai_image.STYLE_PRESETS.get(key)
+    await c.message.edit_text(f"✅ Stil: {preset[0] if preset else 'dizayner tanlaydi'}")
     await ask_color(c.message, state)
 
 
@@ -386,6 +437,8 @@ def review_kb():
 async def run_generation(uid: int, mode: str, extra: str = ""):
     ctx = user_ctx(uid)
     d = await ctx.get_data()
+    if MANUAL_MODE:
+        return await send_manual(uid, d, mode)
     if d.get("busy"):
         return await bot.send_message(uid, "⏳ Oldingi dizayn hali tayyorlanmoqda, biroz kuting...")
     await ctx.update_data(busy=True)
@@ -419,6 +472,22 @@ async def run_generation(uid: int, mode: str, extra: str = ""):
     else:
         await ctx.update_data(busy=False)
         await deliver(uid, BufferedInputFile(img, "dizayn.jpg"))
+
+
+async def send_manual(uid: int, d: dict, mode: str):
+    """AI chaqirilmaydi: rasmlar va tayyor prompt beriladi, ChatGPT'ga qo'lda tashlanadi."""
+    if not d.get("facade_id"):
+        return await bot.send_message(uid, "Ma'lumotlar o'chib ketgan. /yangi bosib qaytadan boshlang.")
+    # fayl qilib yuboriladi: rasm yoki hujjat ko'rinishida kelganidan qat'i nazar ishlaydi, sifat saqlanadi
+    for key, label in (("facade", "1-rasm: fasad"), ("logo", "2-rasm: logotip")):
+        if d.get(f"{key}_id"):
+            ext = "png" if d.get(f"{key}_mime") == "image/png" else "jpg"
+            file = BufferedInputFile(await download(d[f"{key}_id"]), f"{key}.{ext}")
+            await bot.send_document(uid, file, caption=label)
+    await bot.send_message(uid, "👇 Rasm(lar)ni shu tartibda ChatGPT'ga yuklab, promptni qo'ying:")
+    await bot.send_message(uid, f"<pre>{esc(ai_image.build_prompt(d, mode))}</pre>",
+                           reply_markup=kb([("✅ Buyurtma beraman", "ord")],
+                                           [("🔄 Boshqa variant", "var"), ("👤 Menejer", "mgr")]))
 
 
 async def deliver(uid: int, photo):
@@ -603,7 +672,7 @@ async def cmd_prices(m: Message):
     b = PRICES["bukva"]["rate_per_cm_per_letter"]
     await m.answer(
         "💲 <b>Narxlar (prices.json dan qayta yuklandi):</b>\n"
-        f"Bukva 1 sm/harf: yoritishsiz {money(b['yoritishsiz'])}, old yuz {money(b['old_yuz'])}, kontrajur {money(b['kontrajur'])}\n"
+        "Bukva 1 sm/harf: " + ", ".join(f"{LIGHT_NAMES[k]} {money(v)}" for k, v in b.items()) + "\n"
         f"Logotip 1 sm: {money(PRICES['bukva']['logo_rate_per_cm'])}\n"
         f"Banner m²: {money(PRICES['banner']['rate_per_m2'])} + karkas {money(PRICES['banner']['karkas_per_m2'])}\n"
         f"Oracal m²: {money(PRICES['oracal']['rate_per_m2'])}\n"

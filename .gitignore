@@ -1,3 +1,5 @@
 .env
 togo.db
+bot.log
 __pycache__/
+*.pyc

@@ -1,0 +1,17 @@
+Har bir promptni ChatGPT'ga alohida tashlang va chiqqan rasmni ko'rsatilgan nom bilan shu papkaga saqlang.
+Bu rasmlar AI namunasi, bajarilgan ish emas. TOGO'ning haqiqiy surati bo'lsa, shuni qo'ying.
+
+=== Yassi harf + kontrajur  ->  yassi_kontrajur.jpg ===
+Photorealistic close-up photo of a shop sign reading exactly "TOGO" on a plain dark grey facade wall, shot at dusk from a slight side angle so the depth of the letters is visible. Letter construction: FLAT letters (thin sheet, 5-10 mm) mounted on spacers 3-5 cm off the wall, with LEDs hidden behind. Soft halo on the wall; letter faces stay dark and flat. No other text, no watermarks. Square 1:1.
+
+=== Yuzi yonadi, yoni PVX  ->  old_yuz.jpg ===
+Photorealistic close-up photo of a shop sign reading exactly "TOGO" on a plain dark grey facade wall, shot at dusk from a slight side angle so the depth of the letters is visible. Letter construction: 3D letters with a glowing translucent acrylic face and opaque non-luminous PVC side walls, 6-10 cm deep. Only the faces glow. No other text, no watermarks. Square 1:1.
+
+=== Hajmli + kontrajur  ->  kontrajur.jpg ===
+Photorealistic close-up photo of a shop sign reading exactly "TOGO" on a plain dark grey facade wall, shot at dusk from a slight side angle so the depth of the letters is visible. Letter construction: deep 3D letters with opaque face and sides, standing 3-5 cm off the wall. Light goes only backwards, forming a soft halo on the wall; faces stay dark. No other text, no watermarks. Square 1:1.
+
+=== Yuzi va yoni yonadi  ->  toliq.jpg ===
+Photorealistic close-up photo of a shop sign reading exactly "TOGO" on a plain dark grey facade wall, shot at dusk from a slight side angle so the depth of the letters is visible. Letter construction: 3D light letters where both the acrylic face and the side walls glow evenly from inside. No other text, no watermarks. Square 1:1.
+
+=== Yoritishsiz  ->  yoritishsiz.jpg ===
+Photorealistic close-up photo of a shop sign reading exactly "TOGO" on a plain dark grey facade wall, shot at dusk from a slight side angle so the depth of the letters is visible. Letter construction: 3D PVC letters, 3-6 cm deep, solid side walls casting real shadows. No illumination. No other text, no watermarks. Square 1:1.
